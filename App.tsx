@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { BlurView } from 'expo-blur';
+import TabView, { type AppleIcon } from 'react-native-bottom-tabs';
 import { Avatar, Button, Icon } from './src/ui';
 import { PostCard, Patch } from './src/PostCard';
 import { StoryShelf, StoryViewer } from './src/Stories';
@@ -110,8 +110,8 @@ export default function App() {
       <View style={s.fill}><Text style={s.headline}>{title}</Text><Text style={s.dim}>{sub}</Text></View>
     </Pressable>
   );
-  return (
-    <View style={s.screen}>
+  const screen = (t: Tab) => (
+    <View style={[s.screen, Platform.OS === 'ios' && { paddingBottom: 0 }]}>
       <StatusBar barStyle="light-content" />
       <View style={s.header}>
         <Avatar label="W" size={34} />
@@ -119,49 +119,64 @@ export default function App() {
         <Pressable accessibilityLabel="Ask Lurk" hitSlop={10} onPress={() => { go('Chats'); setRoom('lurk'); }}><Icon name="Spark" color="#2ee6c5" /></Pressable>
         <Pressable accessibilityLabel="Search" hitSlop={10} onPress={() => { const open = query === null; go('Home'); setQuery(open ? '' : null); }}><Icon name="Search" /></Pressable>
       </View>
-      <KeyboardAvoidingView style={[s.fill, Platform.OS === 'ios' && { paddingBottom: 92 }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {tab === 'Home' && <>
+      <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {t === 'Home' && <>
           {query === null && <StoryShelf stories={stories} onAdd={addStory} onOpen={() => setViewing(true)} />}
           {query !== null ? <TextInput autoFocus style={[s.input, s.search]} value={query} onChangeText={setQuery} placeholder="Search posts on this phone" placeholderTextColor="#789" />
             : <View style={s.chips}>{FILTERS.map(f => <Pressable key={f} onPress={() => setFilter(f)} style={[s.chip, f === filter && s.chipOn]}><Text style={f === filter ? s.chipTextOn : s.text}>{f}</Text></Pressable>)}</View>}
           <FlatList data={feed} keyExtractor={p => p.id} renderItem={({ item }) => card(item)}
             ListEmptyComponent={<Text style={s.note}>{q ? 'No matches.' : 'Nothing here yet. Tap the plus to post.'}</Text>} ListFooterComponent={shelf || undefined} />
         </>}
-        {tab === 'Shorts' && <FlatList data={shorts} keyExtractor={p => p.id} pagingEnabled ListEmptyComponent={<Text style={s.note}>No shorts yet.</Text>}
+        {t === 'Shorts' && <FlatList data={shorts} keyExtractor={p => p.id} pagingEnabled ListEmptyComponent={<Text style={s.note}>No shorts yet.</Text>}
           renderItem={({ item }) => <View style={{ height: height - 190 }}>{card(item, height - 380)}</View>} />}
-        {tab === 'Create' && <View style={s.card}>
+        {t === 'Create' && <View style={s.card}>
           <TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor="#789" />
           <TextInput style={s.input} multiline value={text} onChangeText={setText} placeholder="Description (optional)" placeholderTextColor="#789" />
           <Button title={media ? (media.video ? 'Video selected' : 'Photo selected') : 'Add photo or video'} onPress={pick} />
           {media?.video && <Button title={short ? 'Posting as Short ✓' : 'Post as Short'} on={short} onPress={() => setShort(!short)} />}
           <Button title="Publish" onPress={publish} />
         </View>}
-        {tab === 'Chats' && !room && <View>
+        {t === 'Chats' && !room && <View>
           <Text style={s.section}>Messages</Text>
           {row('L', 'Lurk', 'AI placeholder · search your posts', 'lurk')}
           {row('Y', 'My notes', 'Messages stay on this phone', 'notes')}
         </View>}
-        {tab === 'Chats' && room && <View style={s.fill}>
+        {t === 'Chats' && room && <View style={s.fill}>
           <Pressable onPress={() => setRoom(null)} style={s.back}><Text style={s.link}>‹ All chats</Text></Pressable>
           {room === 'lurk' ? <Chat key="lurk" storeKey="lurk" note='Lurk (placeholder). Try "search hello".' reply={askLurk} />
             : <Chat key="chat" storeKey="chat" note="Prototype: messages stay on this phone." />}
         </View>}
-        {tab === 'Profile' && <FlatList data={posts} keyExtractor={p => p.id} renderItem={({ item }) => card(item)}
+        {t === 'Profile' && <FlatList data={posts} keyExtractor={p => p.id} renderItem={({ item }) => card(item)}
           ListHeaderComponent={<View style={s.profile}><Avatar label="Y" size={80} /><Text style={s.shelfTitle}>You</Text><Text style={s.dim}>{posts.length} posts on this phone</Text></View>} />}
       </KeyboardAvoidingView>
+    </View>
+  );
+  const sf = (name: AppleIcon['sfSymbol']): AppleIcon => ({ sfSymbol: name });
+  const routes = [
+    { key: 'Home', title: 'Home', focusedIcon: sf('house.fill'), unfocusedIcon: sf('house') },
+    { key: 'Shorts', title: 'Shorts', focusedIcon: sf('play.rectangle.fill'), unfocusedIcon: sf('play.rectangle') },
+    { key: 'Create', title: 'Create', focusedIcon: sf('plus.circle.fill'), unfocusedIcon: sf('plus.circle') },
+    { key: 'Chats', title: 'Chats', focusedIcon: sf('bubble.left.and.bubble.right.fill'), unfocusedIcon: sf('bubble.left.and.bubble.right') },
+    { key: 'Profile', title: 'Profile', focusedIcon: sf('person.crop.circle.fill'), unfocusedIcon: sf('person.crop.circle') },
+  ];
+  return (
+    <View style={s.fill}>
       {Platform.OS === 'ios' ? (
-        <View style={s.floatWrap} pointerEvents="box-none">
-          <BlurView intensity={55} tint="dark" style={s.float}>
-            {NAV.map(t => <Pressable key={t} accessibilityLabel={t} onPress={() => go(t)} style={s.floatTab}>
-              <View style={[s.floatPill, t === tab && s.floatPillOn]}><Icon name={t} color={t === tab ? '#ffffff' : '#c9d4d8'} size={t === 'Create' ? 30 : 26} /></View>
-            </Pressable>)}
-          </BlurView>
-        </View>
+        <TabView
+          navigationState={{ index: NAV.indexOf(tab), routes }}
+          onIndexChange={i => go(NAV[i])}
+          renderScene={({ route }) => screen(route.key as Tab)}
+          tabBarActiveTintColor="#2ee6c5"
+          hapticFeedbackEnabled
+        />
       ) : (
+        <View style={s.fill}>
+          {screen(tab)}
       <View style={s.tabs}>{NAV.map(t => <Pressable key={t} accessibilityLabel={t} onPress={() => go(t)} style={s.tab}>
         <View style={[s.pill, t === tab && s.pillOn]}><Icon name={t} color={t === tab ? '#2ee6c5' : '#c5d1d6'} size={t === 'Create' ? 32 : 26} /></View>
         <Text style={t === tab ? s.navOn : s.nav}>{t}</Text>
       </Pressable>)}</View>
+        </View>
       )}
       {viewing && stories.length > 0 && <StoryViewer stories={stories} onClose={() => setViewing(false)} onDelete={deleteStory} />}
     </View>
