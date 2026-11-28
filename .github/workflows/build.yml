@@ -28,6 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with: { name: Worter-ipa, path: Worter-unsigned.ipa, if-no-files-found: error }
   android:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

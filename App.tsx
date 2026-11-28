@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { BlurView } from 'expo-blur';
 import Svg, { Path } from 'react-native-svg';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -145,7 +146,7 @@ export default function App() {
         <Pressable accessibilityLabel="Ask Lurk" hitSlop={10} onPress={() => { go('Chats'); setRoom('lurk'); }}><Icon name="Spark" color="#2ee6c5" /></Pressable>
         <Pressable accessibilityLabel="Search" hitSlop={10} onPress={() => { const open = query === null; go('Home'); setQuery(open ? '' : null); }}><Icon name="Search" /></Pressable>
       </View>
-      <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={[s.fill, Platform.OS === 'ios' && { paddingBottom: 92 }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {tab === 'Home' && <>
           {query !== null ? <TextInput autoFocus style={[s.input, s.search]} value={query} onChangeText={setQuery} placeholder="Search posts on this phone" placeholderTextColor="#789" />
             : <View style={s.chips}>{FILTERS.map(f => <Pressable key={f} onPress={() => setFilter(f)} style={[s.chip, f === filter && s.chipOn]}><Text style={f === filter ? s.chipTextOn : s.text}>{f}</Text></Pressable>)}</View>}
@@ -173,10 +174,20 @@ export default function App() {
         {tab === 'Profile' && <FlatList data={posts} keyExtractor={p => p.id} renderItem={({ item }) => <Card post={item} like={like} />}
           ListHeaderComponent={<View style={s.profile}><Avatar label="Y" size={80} /><Text style={s.shelfTitle}>You</Text><Text style={s.dim}>{posts.length} posts on this phone</Text></View>} />}
       </KeyboardAvoidingView>
+      {Platform.OS === 'ios' ? (
+        <View style={s.floatWrap} pointerEvents="box-none">
+          <BlurView intensity={55} tint="dark" style={s.float}>
+            {NAV.map(t => <Pressable key={t} accessibilityLabel={t} onPress={() => go(t)} style={s.floatTab}>
+              <View style={[s.floatPill, t === tab && s.floatPillOn]}><Icon name={t} color={t === tab ? '#ffffff' : '#c9d4d8'} size={t === 'Create' ? 30 : 26} /></View>
+            </Pressable>)}
+          </BlurView>
+        </View>
+      ) : (
       <View style={s.tabs}>{NAV.map(t => <Pressable key={t} accessibilityLabel={t} onPress={() => go(t)} style={s.tab}>
         <View style={[s.pill, t === tab && s.pillOn]}><Icon name={t} color={t === tab ? '#2ee6c5' : '#c5d1d6'} size={t === 'Create' ? 32 : 26} /></View>
         <Text style={t === tab ? s.navOn : s.nav}>{t}</Text>
       </Pressable>)}</View>
+      )}
     </View>
   );
 }
@@ -206,5 +217,9 @@ const s = StyleSheet.create({
   button: { backgroundColor: '#2ee6c5', borderRadius: 10, padding: 12, alignItems: 'center' }, off: { backgroundColor: '#15262d' },
   buttonText: { color: '#06231e', fontWeight: '700' }, bubble: { margin: 6, padding: 10, borderRadius: 12, maxWidth: '80%' },
   mine: { alignSelf: 'flex-end', backgroundColor: '#14705f' }, theirs: { alignSelf: 'flex-start', backgroundColor: '#15262d' },
+  floatWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingBottom: 28 },
+  float: { flexDirection: 'row', width: '90%', maxWidth: 420, height: 66, borderRadius: 33, overflow: 'hidden', alignItems: 'center', paddingHorizontal: 6, backgroundColor: 'rgba(20,32,38,0.55)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
+  floatTab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  floatPill: { height: 54, width: 66, borderRadius: 27, alignItems: 'center', justifyContent: 'center' }, floatPillOn: { backgroundColor: 'rgba(255,255,255,0.2)' },
   tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: '#15262d' }, tab: { flex: 1, alignItems: 'center', paddingTop: 8, gap: 2 },
 });
