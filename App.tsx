@@ -1,67 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { useRef, useState } from 'react';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { BlurView } from 'expo-blur';
-import Svg, { Path } from 'react-native-svg';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Avatar, Button, Icon } from './src/ui';
+import { PostCard, Patch } from './src/PostCard';
+import { StoryShelf, StoryViewer } from './src/Stories';
+import { Kind, Msg, Post, Story, Vote, normalize } from './src/types';
+import { deleteMedia, saveMedia, useStored } from './src/storage';
 
-type Kind = 'text' | 'image' | 'video' | 'short';
-type Post = { id: string; kind: Kind; text: string; uri?: string; likes: number; liked: boolean };
-type Msg = { id: string; me: boolean; text: string };
 type Tab = 'Home' | 'Shorts' | 'Create' | 'Chats' | 'Profile';
 const NAV: Tab[] = ['Home', 'Shorts', 'Create', 'Chats', 'Profile'];
 const FILTERS = ['All', 'Videos', 'Photos', 'Posts'] as const;
-const ICONS = {
-  Home: 'M3 11 L12 4 L21 11 M6 10 V20 H18 V10 M10 20 V15 H14 V20',
-  Shorts: 'M9 3 H15 Q19 3 19 7 V17 Q19 21 15 21 H9 Q5 21 5 17 V7 Q5 3 9 3 Z M10 8.5 L15 12 L10 15.5 Z',
-  Create: 'M12 3 L20 7.5 V16.5 L12 21 L4 16.5 V7.5 Z M12 8.5 V15.5 M8.5 12 H15.5',
-  Chats: 'M4 5 H20 V16 H11 L6 20 V16 H4 Z M8 9 H16 M8 12.5 H13',
-  Profile: 'M12 4 A4 4 0 1 1 11.9 4 Z M4 20 Q5 14.5 12 14.5 Q19 14.5 20 20',
-  Search: 'M10.5 4 A6.5 6.5 0 1 1 10.4 4 Z M15.5 15.5 L21 21',
-  Spark: 'M12 3 L14 10 L21 12 L14 14 L12 21 L10 14 L3 12 L10 10 Z',
-};
-function Icon({ name, color = '#eef6f6', size = 26 }: { name: keyof typeof ICONS; color?: string; size?: number }) {
-  return <Svg width={size} height={size} viewBox="0 0 24 24"><Path d={ICONS[name]} stroke={color} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" fill="none" /></Svg>;
-}
-function Avatar({ label, size = 40 }: { label: string; size?: number }) {
-  return <View style={[s.avatar, { width: size, height: size, borderRadius: size * 0.36 }]}><Text style={[s.avatarText, { fontSize: size * 0.42 }]}>{label}</Text></View>;
-}
-
-function useStored<T>(key: string, initial: T) {
-  const [value, setValue] = useState<T>(initial);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    AsyncStorage.getItem(key).then(s => { if (s) setValue(JSON.parse(s)); }).catch(() => {}).finally(() => setReady(true));
-  }, [key]);
-  useEffect(() => { if (ready) AsyncStorage.setItem(key, JSON.stringify(value)).catch(() => {}); }, [key, value, ready]);
-  return [value, setValue] as const;
-}
-
-function Clip({ uri, height }: { uri: string; height: number }) {
-  const player = useVideoPlayer(uri, p => { p.loop = true; });
-  return <VideoView player={player} nativeControls contentFit="contain" style={{ width: '100%', height, backgroundColor: '#000' }} />;
-}
-
-function Card({ post, like }: { post: Post; like: (id: string) => void }) {
-  return (
-    <View style={s.post}>
-      {post.uri && (post.kind === 'image' ? <Image source={{ uri: post.uri }} style={s.media} /> : <Clip uri={post.uri} height={220} />)}
-      <View style={s.meta}>
-        <Avatar label="Y" />
-        <View style={s.fill}>
-          <Text style={s.headline}>{post.text || (post.kind === 'image' ? 'Photo' : 'Video')}</Text>
-          <Text style={s.dim}>You · {new Date(Number(post.id)).toLocaleDateString()}</Text>
-        </View>
-        <Pressable onPress={() => like(post.id)} hitSlop={12}><Text style={s.link}>{post.liked ? '♥' : '♡'} {post.likes}</Text></Pressable>
-      </View>
-    </View>
-  );
-}
-
-function Button({ title, onPress, on = true }: { title: string; onPress: () => void; on?: boolean }) {
-  return <Pressable onPress={onPress} style={[s.button, !on && s.off]}><Text style={on ? s.buttonText : s.text}>{title}</Text></Pressable>;
-}
 
 function Chat({ storeKey, note, reply }: { storeKey: string; note: string; reply?: (t: string) => string }) {
   const [msgs, setMsgs] = useStored<Msg[]>(storeKey, []);
@@ -91,34 +40,58 @@ export default function App() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
   const [query, setQuery] = useState<string | null>(null);
   const [room, setRoom] = useState<'notes' | 'lurk' | null>(null);
-  const [posts, setPosts] = useStored<Post[]>('posts', []);
+  const [rawPosts, setPosts] = useStored<any[]>('posts', []);
+  const posts: Post[] = rawPosts.map(normalize);
+  const update = (fn: (p: Post[]) => Post[]) => setPosts(r => fn(r.map(normalize)));
+  const [rawStories, setStories] = useStored<Story[]>('stories', []);
+  const stories = rawStories.filter(x => Date.now() - x.at < 864e5);
+  const [viewing, setViewing] = useState(false);
+  const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [media, setMedia] = useState<{ uri: string; video: boolean }>();
   const [short, setShort] = useState(false);
   const { height } = useWindowDimensions();
-  const like = (id: string) => setPosts(p => p.map(x => x.id === id ? { ...x, liked: !x.liked, likes: x.likes + (x.liked ? -1 : 1) } : x));
+  const vote = (id: string, v: Exclude<Vote, null>) => update(p => p.map(x => {
+    if (x.id !== id) return x;
+    const same = x.vote === v;
+    return { ...x, vote: same ? null : v,
+      likes: x.likes + (v === 'like' ? (same ? -1 : 1) : 0) + (x.vote === 'like' && v === 'dislike' ? -1 : 0),
+      dislikes: x.dislikes + (v === 'dislike' ? (same ? -1 : 1) : 0) + (x.vote === 'dislike' && v === 'like' ? -1 : 0) };
+  }));
+  const comment = (id: string, t: string) => update(p => p.map(x => x.id === id ? { ...x, comments: [...x.comments, { id: String(Date.now()), text: t, at: Date.now() }] } : x));
+  const save = (id: string, patch: Patch) => update(p => p.map(x => x.id === id ? { ...x, ...patch } : x));
+  const remove = async (id: string) => { await deleteMedia(posts.find(x => x.id === id)?.media); update(p => p.filter(x => x.id !== id)); };
+  const deleteStory = (id: string) => { deleteMedia(stories.find(x => x.id === id)?.media); setStories(r => r.filter(x => x.id !== id)); };
+  const addStory = async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'] });
+    if (r.canceled) return;
+    const media = await saveMedia(r.assets[0].uri);
+    setStories(list => [...list, { id: String(Date.now()), media, video: r.assets[0].type === 'video', at: Date.now() }]);
+  };
   const pick = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'] });
     if (!r.canceled) setMedia({ uri: r.assets[0].uri, video: r.assets[0].type === 'video' });
   };
-  const publish = () => {
-    if (!text.trim() && !media) return;
+  const publish = async () => {
+    if (!title.trim() && !text.trim() && !media) return;
     const kind: Kind = !media ? 'text' : !media.video ? 'image' : short ? 'short' : 'video';
-    setPosts(p => [{ id: String(Date.now()), kind, text: text.trim(), uri: media?.uri, likes: 0, liked: false }, ...p]);
-    setText(''); setMedia(undefined); setShort(false); setTab('Home');
+    const saved = media ? await saveMedia(media.uri) : undefined;
+    update(p => [{ id: String(Date.now()), kind, title: title.trim(), text: text.trim(), media: saved, likes: 0, dislikes: 0, vote: null, comments: [], at: Date.now() }, ...p]);
+    setTitle(''); setText(''); setMedia(undefined); setShort(false); setTab('Home');
   };
+  const card = (item: Post, mediaHeight?: number) => <PostCard post={item} mediaHeight={mediaHeight} onVote={vote} onComment={comment} onSave={save} onDelete={remove} />;
   const askLurk = (q: string) => {
     if (/search|find/i.test(q)) {
       const term = q.replace(/.*?(search|find)( for)?/i, '').trim().toLowerCase();
-      const hits = term ? posts.filter(p => p.text.toLowerCase().includes(term)) : [];
-      return hits.length ? `Found ${hits.length}:\n` + hits.slice(0, 5).map(p => '• ' + p.text).join('\n') : 'No matching posts on this phone.';
+      const hits = term ? posts.filter(p => `${p.title} ${p.text}`.toLowerCase().includes(term)) : [];
+      return hits.length ? `Found ${hits.length}:\n` + hits.slice(0, 5).map(p => '• ' + (p.title || p.text)).join('\n') : 'No matching posts on this phone.';
     }
     return 'My real model is not connected yet. Right now I can only do this: "search <word>".';
   };
   const go = (t: Tab) => { setTab(t); setRoom(null); setQuery(null); };
   const shorts = posts.filter(p => p.kind === 'short');
   const q = (query ?? '').trim().toLowerCase();
-  const feed = posts.filter(p => (q ? p.text.toLowerCase().includes(q)
+  const feed = posts.filter(p => (q ? `${p.title} ${p.text}`.toLowerCase().includes(q)
     : filter === 'All' ? p.kind !== 'short' : p.kind === ({ Videos: 'video', Photos: 'image', Posts: 'text' } as const)[filter]));
   const shelf = filter === 'All' && !q && (
     <View style={s.shelf}>
@@ -126,7 +99,7 @@ export default function App() {
       <View style={s.grid}>
         {[0, 1].map(i => <Pressable key={i} style={s.tile} onPress={() => go(shorts[i] ? 'Shorts' : 'Create')}>
           <Icon name={shorts[i] ? 'Shorts' : 'Create'} size={36} color="#2ee6c5" />
-          <Text style={s.tileText} numberOfLines={3}>{shorts[i] ? shorts[i].text || 'Watch short' : 'Add a short'}</Text>
+          <Text style={s.tileText} numberOfLines={3}>{shorts[i] ? shorts[i].title || shorts[i].text || 'Watch short' : 'Add a short'}</Text>
         </Pressable>)}
       </View>
     </View>
@@ -148,15 +121,17 @@ export default function App() {
       </View>
       <KeyboardAvoidingView style={[s.fill, Platform.OS === 'ios' && { paddingBottom: 92 }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {tab === 'Home' && <>
+          {query === null && <StoryShelf stories={stories} onAdd={addStory} onOpen={() => setViewing(true)} />}
           {query !== null ? <TextInput autoFocus style={[s.input, s.search]} value={query} onChangeText={setQuery} placeholder="Search posts on this phone" placeholderTextColor="#789" />
             : <View style={s.chips}>{FILTERS.map(f => <Pressable key={f} onPress={() => setFilter(f)} style={[s.chip, f === filter && s.chipOn]}><Text style={f === filter ? s.chipTextOn : s.text}>{f}</Text></Pressable>)}</View>}
-          <FlatList data={feed} keyExtractor={p => p.id} renderItem={({ item }) => <Card post={item} like={like} />}
+          <FlatList data={feed} keyExtractor={p => p.id} renderItem={({ item }) => card(item)}
             ListEmptyComponent={<Text style={s.note}>{q ? 'No matches.' : 'Nothing here yet. Tap the plus to post.'}</Text>} ListFooterComponent={shelf || undefined} />
         </>}
         {tab === 'Shorts' && <FlatList data={shorts} keyExtractor={p => p.id} pagingEnabled ListEmptyComponent={<Text style={s.note}>No shorts yet.</Text>}
-          renderItem={({ item }) => <View style={{ height: height - 190 }}><Clip uri={item.uri!} height={height - 260} /><Text style={s.note}>{item.text}</Text></View>} />}
+          renderItem={({ item }) => <View style={{ height: height - 190 }}>{card(item, height - 380)}</View>} />}
         {tab === 'Create' && <View style={s.card}>
-          <TextInput style={s.input} multiline value={text} onChangeText={setText} placeholder="What's new?" placeholderTextColor="#789" />
+          <TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor="#789" />
+          <TextInput style={s.input} multiline value={text} onChangeText={setText} placeholder="Description (optional)" placeholderTextColor="#789" />
           <Button title={media ? (media.video ? 'Video selected' : 'Photo selected') : 'Add photo or video'} onPress={pick} />
           {media?.video && <Button title={short ? 'Posting as Short ✓' : 'Post as Short'} on={short} onPress={() => setShort(!short)} />}
           <Button title="Publish" onPress={publish} />
@@ -171,7 +146,7 @@ export default function App() {
           {room === 'lurk' ? <Chat key="lurk" storeKey="lurk" note='Lurk (placeholder). Try "search hello".' reply={askLurk} />
             : <Chat key="chat" storeKey="chat" note="Prototype: messages stay on this phone." />}
         </View>}
-        {tab === 'Profile' && <FlatList data={posts} keyExtractor={p => p.id} renderItem={({ item }) => <Card post={item} like={like} />}
+        {tab === 'Profile' && <FlatList data={posts} keyExtractor={p => p.id} renderItem={({ item }) => card(item)}
           ListHeaderComponent={<View style={s.profile}><Avatar label="Y" size={80} /><Text style={s.shelfTitle}>You</Text><Text style={s.dim}>{posts.length} posts on this phone</Text></View>} />}
       </KeyboardAvoidingView>
       {Platform.OS === 'ios' ? (
@@ -188,6 +163,7 @@ export default function App() {
         <Text style={t === tab ? s.navOn : s.nav}>{t}</Text>
       </Pressable>)}</View>
       )}
+      {viewing && stories.length > 0 && <StoryViewer stories={stories} onClose={() => setViewing(false)} onDelete={deleteStory} />}
     </View>
   );
 }
