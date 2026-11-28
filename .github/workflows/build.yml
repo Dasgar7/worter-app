@@ -1,0 +1,42 @@
+name: Build Worter
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm ci && npx tsc --noEmit
+      - run: npx expo prebuild -p ios --no-install && cd ios && pod install
+      - name: Build unsigned IPA
+        run: |
+          set -euo pipefail
+          WS=$(ls -d ios/*.xcworkspace); NAME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$NAME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > xcodebuild.log || { grep -E "error:" xcodebuild.log | head -40; tail -40 xcodebuild.log; exit 1; }
+          mkdir Payload; ditto dd/Build/Products/Release-iphoneos/$NAME.app Payload/$NAME.app
+          zip -qry Worter-unsigned.ipa Payload
+          unzip -tq Worter-unsigned.ipa
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Payload/$NAME.app/Info.plist)" = com.dasgar.worter
+          test -f Payload/$NAME.app/main.jsbundle
+          test ! -e Payload/$NAME.app/embedded.mobileprovision
+          lipo -archs Payload/$NAME.app/$NAME | grep -qx arm64
+          echo IPA_CHECKS_PASSED
+      - uses: actions/upload-artifact@v6
+        with: { name: Worter-ipa, path: Worter-unsigned.ipa, if-no-files-found: error }
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci && npx expo prebuild -p android --no-install
+      - run: cd android && ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v6
+        with: { name: Worter-apk, path: android/app/build/outputs/apk/release/app-release.apk, if-no-files-found: error }
