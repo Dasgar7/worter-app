@@ -8,7 +8,7 @@ import { CountryPicker } from './CountryPicker';
 import { COUNTRIES, fullNumber } from './countries';
 
 const API = 'https://worter-server-production.up.railway.app';
-export type Me = { id: number; name: string; phone: string | null; verified: boolean; avatar: string | null };
+export type Me = { id: number; name: string; phone: string | null; email?: string | null; verified: boolean; avatar: string | null };
 type Session = { token: string; user: Me };
 class ApiError extends Error { constructor(message: string, public status: number) { super(message); } }
 
@@ -35,6 +35,11 @@ export default function Root() {
   const [country, setCountry] = useState(() => COUNTRIES.find(c => c.iso === 'AM')!);
   const [picking, setPicking] = useState(false);
   const [show, setShow] = useState(false);
+  const [method, setMethod] = useState<'telegram' | 'email'>('telegram');
+  const [emailReady, setEmailReady] = useState(false);
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [code, setCode] = useState('');
   const [link, setLink] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,7 +48,7 @@ export default function Root() {
     setSession(s);
     (s ? AsyncStorage.setItem('session', JSON.stringify(s)) : AsyncStorage.removeItem('session')).catch(() => {});
   }, []);
-  const logout = useCallback(() => { store(null); setSignup(false); setPassword(''); setShow(false); setPhone(''); setLink(''); setError(''); }, [store]);
+  const logout = useCallback(() => { store(null); setSignup(false); setPassword(''); setShow(false); setPhone(''); setLink(''); setMethod('telegram'); setEmail(''); setSentTo(''); setCode(''); setError(''); }, [store]);
   const refresh = useCallback(async (s: Session) => {
     try { const { user } = await api('/me', s.token); store({ token: s.token, user }); }
     catch (e) { const code = (e as ApiError).status; if (code === 401 || code === 403) { logout(); setError((e as Error).message); } }
@@ -58,6 +63,16 @@ export default function Root() {
     const timer = link && !session.user.verified ? setInterval(() => refresh(session), 3000) : undefined;
     return () => { sub.remove(); if (timer) clearInterval(timer); };
   }, [session, link, refresh]);
+
+  const unverified = !!session && !session.user.verified;
+  useEffect(() => { if (unverified) api('/health').then(h => setEmailReady(!!h.email)).catch(() => {}); }, [unverified]);
+  const sendCode = () => run(async () => {
+    const to = email.trim(); await api('/verify/email/start', session!.token, { email: to }); setSentTo(to); setCode('');
+  });
+  const confirmCode = () => run(async () => {
+    const { user } = await api('/verify/email/confirm', session!.token, { code });
+    store({ token: session!.token, user });
+  });
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setError('');
@@ -101,7 +116,22 @@ export default function Root() {
         </>}
         {step === 'phone' && <>
           <Image source={{ uri: session!.user.avatar! }} style={s.photo} />
-          <Text style={s.title}>Verify your phone</Text>
+          <Text style={s.title}>Verify your account</Text>
+          {emailReady && <View style={s.phoneRow}>
+            <View style={{ flex: 1 }}><Button title="Telegram" on={method === 'telegram'} onPress={() => { setMethod('telegram'); setError(''); }} /></View>
+            <View style={{ flex: 1 }}><Button title="Email" on={method === 'email'} onPress={() => { setMethod('email'); setError(''); }} /></View>
+          </View>}
+          {method === 'email' && <>
+            <Text style={s.note}>We’ll email you a 6-digit code. Your email is saved on Worter’s server.</Text>
+            <TextInput style={s.input} value={email} onChangeText={v => { setEmail(v); setSentTo(''); }} placeholder="Email address" placeholderTextColor="#789" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+            <Button title={busy ? 'Please wait…' : sentTo ? 'Send a new code' : 'Send code'} on={!sentTo} onPress={() => { if (!busy) sendCode(); }} />
+            {!!sentTo && <>
+              <Text style={s.note}>Code sent to {sentTo}. Check spam too.</Text>
+              <TextInput style={s.input} value={code} onChangeText={setCode} placeholder="6-digit code" placeholderTextColor="#789" keyboardType="number-pad" textContentType="oneTimeCode" maxLength={6} />
+              <Button title="Verify email" on={code.length === 6} onPress={() => { if (!busy && code.length === 6) confirmCode(); }} />
+            </>}
+          </>}
+          {method === 'telegram' && <>
           <Text style={s.note}>Enter the number your Telegram account uses. In Telegram, tap Start, then “Share my number”. Come back here afterwards. Your number is saved on Worter’s server.</Text>
           <View style={s.phoneRow}>
             <Pressable style={s.country} onPress={() => setPicking(true)} accessibilityLabel={`Country: ${country.name}`}><Text style={s.countryText}>{country.flag} +{country.code} ▾</Text></Pressable>
@@ -110,6 +140,7 @@ export default function Root() {
           {picking && <CountryPicker onClose={() => setPicking(false)} onPick={c => { setCountry(c); setPicking(false); }} />}
           <Button title={busy ? 'Please wait…' : 'Verify with Telegram'} onPress={() => { if (!busy) verify(); }} />
           {!!link && <><Button title="I’ve shared my number" on={false} onPress={() => run(() => refresh(session!))} /><Text style={s.note}>Waiting for verification…</Text></>}
+          </>}
         </>}
         {!!error && <Text style={s.error}>{error}</Text>}
         {!!session && <Pressable onPress={logout}><Text style={s.link}>Log out</Text></Pressable>}

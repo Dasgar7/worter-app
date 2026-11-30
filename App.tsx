@@ -148,7 +148,7 @@ export default function App({ me, onLogout }: { me: Me; onLogout: () => void }) 
             : <Chat key="chat" storeKey="chat" note="Prototype: messages stay on this phone." />}
         </View>}
         {t === 'Profile' && <FlatList data={posts} keyExtractor={p => p.id} renderItem={({ item }) => card(item)}
-          ListHeaderComponent={<View style={s.profile}>{me.avatar ? <Image source={{ uri: me.avatar }} style={{ width: 80, height: 80, borderRadius: 40 }} /> : <Avatar label={me.name[0]} size={80} />}<Text style={s.shelfTitle}>{me.name}</Text><Text style={s.dim}>{me.phone} · verified</Text><Text style={s.dim}>{posts.length} posts on this phone</Text><Button title="Log out" on={false} onPress={onLogout} /></View>} />}
+          ListHeaderComponent={<View style={s.profile}>{me.avatar ? <Image source={{ uri: me.avatar }} style={{ width: 80, height: 80, borderRadius: 40 }} /> : <Avatar label={me.name[0]} size={80} />}<Text style={s.shelfTitle}>{me.name}</Text><Text style={s.dim}>{me.phone || me.email} · verified</Text><Text style={s.dim}>{posts.length} posts on this phone</Text><Button title="Log out" on={false} onPress={onLogout} /></View>} />}
       </KeyboardAvoidingView>
     </View>
   );
