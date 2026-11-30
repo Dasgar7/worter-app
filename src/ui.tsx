@@ -18,6 +18,8 @@ export const ICONS = {
   Close: 'M5 5 L19 19 M19 5 L5 19',
   Trash: 'M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 20 H17 L18 7 M10 11 V16 M14 11 V16',
   Edit: 'M4 20 L5 15 L16 4 L20 8 L9 19 Z M14 6 L18 10',
+  Eye: 'M2 12 Q6.5 5 12 5 Q17.5 5 22 12 Q17.5 19 12 19 Q6.5 19 2 12 Z M12 9 A3 3 0 1 1 11.9 9 Z',
+  EyeOff: 'M2 12 Q6.5 5 12 5 Q17.5 5 22 12 Q17.5 19 12 19 Q6.5 19 2 12 Z M12 9 A3 3 0 1 1 11.9 9 Z M4 3 L20 21',
   Plus: 'M12 5 V19 M5 12 H19',
 };
 export type IconName = keyof typeof ICONS;
