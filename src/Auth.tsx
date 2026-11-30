@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import App from '../App';
+import { Avatar, Button, C } from './ui';
+
+const API = 'https://worter-server-production.up.railway.app';
+export type Me = { id: number; name: string; phone: string | null; verified: boolean; avatar: string | null };
+type Session = { token: string; user: Me };
+class ApiError extends Error { constructor(message: string, public status: number) { super(message); } }
+
+async function api(path: string, token?: string, body?: object, method?: string) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 30000);
+  try {
+    const r = await fetch(API + path, { method: method ?? (body ? 'POST' : 'GET'), signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new ApiError(j.error ?? 'The server is not available. Try again.', r.status);
+    return j;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError('Cannot reach Worter. Check your internet and try again.', 0);
+  } finally { clearTimeout(timer); }
+}
+
+export default function Root() {
+  const [session, setSession] = useState<Session | null>();
+  const [signup, setSignup] = useState(true);
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('+374');
+  const [link, setLink] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const store = useCallback((s: Session | null) => {
+    setSession(s);
+    (s ? AsyncStorage.setItem('session', JSON.stringify(s)) : AsyncStorage.removeItem('session')).catch(() => {});
+  }, []);
+  const logout = useCallback(() => { store(null); setSignup(false); setPassword(''); setLink(''); setError(''); }, [store]);
+  const refresh = useCallback(async (s: Session) => {
+    try { const { user } = await api('/me', s.token); store({ token: s.token, user }); }
+    catch (e) { const code = (e as ApiError).status; if (code === 401 || code === 403) { logout(); setError((e as Error).message); } }
+  }, [store, logout]);
+
+  useEffect(() => {
+    AsyncStorage.getItem('session').then(v => { const s: Session | null = v ? JSON.parse(v) : null; setSession(s); if (s) refresh(s); }).catch(() => setSession(null));
+  }, [refresh]);
+  useEffect(() => {
+    if (!session) return;
+    const sub = AppState.addEventListener('change', st => { if (st === 'active') refresh(session); });
+    const timer = link && !session.user.verified ? setInterval(() => refresh(session), 3000) : undefined;
+    return () => { sub.remove(); if (timer) clearInterval(timer); };
+  }, [session, link, refresh]);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true); setError('');
+    try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  const submit = () => run(async () => store(await api(signup ? '/auth/signup' : '/auth/login', undefined, { name: name.trim(), password })));
+  const pickAvatar = () => run(async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1] });
+    if (r.canceled) return;
+    const img = await ImageManipulator.manipulate(r.assets[0].uri).resize({ width: 400 }).renderAsync();
+    const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+    const { user } = await api('/me/avatar', session!.token, { avatar: 'data:image/jpeg;base64,' + out.base64 }, 'PUT');
+    store({ token: session!.token, user });
+  });
+  const verify = () => run(async () => {
+    const { url } = await api('/verify/telegram', session!.token, { phone });
+    setLink(url); await Linking.openURL(url);
+  });
+
+  if (session === undefined) return <View style={[s.screen, s.center]}><ActivityIndicator color={C.mint} /></View>;
+  if (session?.user.verified && session.user.avatar) return <App me={session.user} onLogout={logout} />;
+
+  const step = !session ? 'account' : !session.user.avatar ? 'avatar' : 'phone';
+  return (
+    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        <View style={s.logo}><Avatar label="W" size={76} /></View>
+        {step === 'account' && <>
+          <Text style={s.title}>{signup ? 'Create your account' : 'Welcome back'}</Text>
+          <TextInput style={s.input} value={name} onChangeText={setName} placeholder="Name (English letters, numbers, _ .)" placeholderTextColor="#789" autoCapitalize="none" autoCorrect={false} />
+          <TextInput style={s.input} value={password} onChangeText={setPassword} placeholder="Password (8+ characters)" placeholderTextColor="#789" secureTextEntry />
+          <Button title={busy ? 'Please wait…' : signup ? 'Sign up' : 'Log in'} onPress={() => { if (!busy) submit(); }} />
+          <Pressable onPress={() => { setSignup(!signup); setError(''); }}><Text style={s.link}>{signup ? 'I already have an account' : 'Create a new account'}</Text></Pressable>
+        </>}
+        {step === 'avatar' && <>
+          <Text style={s.title}>Add your profile photo</Text>
+          <Button title={busy ? 'Uploading…' : 'Choose photo'} onPress={() => { if (!busy) pickAvatar(); }} />
+        </>}
+        {step === 'phone' && <>
+          <Image source={{ uri: session!.user.avatar! }} style={s.photo} />
+          <Text style={s.title}>Verify your phone</Text>
+          <Text style={s.note}>Enter the number your Telegram account uses. In Telegram, tap Start, then “Share my number”. Come back here afterwards. Your number is saved on Worter’s server.</Text>
+          <TextInput style={s.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+374…" placeholderTextColor="#789" />
+          <Button title={busy ? 'Please wait…' : 'Verify with Telegram'} onPress={() => { if (!busy) verify(); }} />
+          {!!link && <><Button title="I’ve shared my number" on={false} onPress={() => run(() => refresh(session!))} /><Text style={s.note}>Waiting for verification…</Text></>}
+        </>}
+        {!!error && <Text style={s.error}>{error}</Text>}
+        {!!session && <Pressable onPress={logout}><Text style={s.link}>Log out</Text></Pressable>}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: C.bg }, center: { alignItems: 'center', justifyContent: 'center' },
+  body: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 14 }, logo: { alignItems: 'center' },
+  title: { color: C.text, fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  input: { color: C.text, backgroundColor: C.surface, borderRadius: 12, padding: 14, fontSize: 16 },
+  link: { color: C.mint, textAlign: 'center', padding: 8, fontWeight: '700' }, note: { color: C.dim, textAlign: 'center' },
+  error: { color: C.danger, textAlign: 'center' }, photo: { width: 96, height: 96, borderRadius: 48, alignSelf: 'center' },
+});

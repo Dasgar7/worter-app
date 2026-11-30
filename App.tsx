@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import type { Me } from './src/Auth';
 import TabView, { type AppleIcon } from 'react-native-bottom-tabs';
 import { Avatar, Button, Icon } from './src/ui';
 import { PostCard, Patch } from './src/PostCard';
@@ -35,7 +36,7 @@ function Chat({ storeKey, note, reply }: { storeKey: string; note: string; reply
   );
 }
 
-export default function App() {
+export default function App({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('Home');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
   const [query, setQuery] = useState<string | null>(null);
@@ -147,7 +148,7 @@ export default function App() {
             : <Chat key="chat" storeKey="chat" note="Prototype: messages stay on this phone." />}
         </View>}
         {t === 'Profile' && <FlatList data={posts} keyExtractor={p => p.id} renderItem={({ item }) => card(item)}
-          ListHeaderComponent={<View style={s.profile}><Avatar label="Y" size={80} /><Text style={s.shelfTitle}>You</Text><Text style={s.dim}>{posts.length} posts on this phone</Text></View>} />}
+          ListHeaderComponent={<View style={s.profile}>{me.avatar ? <Image source={{ uri: me.avatar }} style={{ width: 80, height: 80, borderRadius: 40 }} /> : <Avatar label={me.name[0]} size={80} />}<Text style={s.shelfTitle}>{me.name}</Text><Text style={s.dim}>{me.phone} · verified</Text><Text style={s.dim}>{posts.length} posts on this phone</Text><Button title="Log out" on={false} onPress={onLogout} /></View>} />}
       </KeyboardAvoidingView>
     </View>
   );
