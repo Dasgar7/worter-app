@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import App from '../App';
 import { Avatar, Button, C } from './ui';
 
@@ -61,11 +60,11 @@ export default function Root() {
   };
   const submit = () => run(async () => store(await api(signup ? '/auth/signup' : '/auth/login', undefined, { name: name.trim(), password })));
   const pickAvatar = () => run(async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1] });
-    if (r.canceled) return;
-    const img = await ImageManipulator.manipulate(r.assets[0].uri).resize({ width: 400 }).renderAsync();
-    const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
-    const { user } = await api('/me/avatar', session!.token, { avatar: 'data:image/jpeg;base64,' + out.base64 }, 'PUT');
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.1, base64: true });
+    if (r.canceled || !r.assets[0].base64) return;
+    const data = r.assets[0].base64;
+    const type = data.startsWith('iVBOR') ? 'png' : 'jpeg';
+    const { user } = await api('/me/avatar', session!.token, { avatar: `data:image/${type};base64,${data}` }, 'PUT');
     store({ token: session!.token, user });
   });
   const verify = () => run(async () => {
