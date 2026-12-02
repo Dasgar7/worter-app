@@ -7,7 +7,7 @@ import { Avatar, Button, C, Icon } from './ui';
 import { CountryPicker } from './CountryPicker';
 import { COUNTRIES, fullNumber } from './countries';
 
-const API = 'https://worter-server-production.up.railway.app';
+const API = 'https://worter-server.vercel.app';
 export type Me = { id: number; name: string; phone: string | null; email?: string | null; verified: boolean; avatar: string | null };
 type Session = { token: string; user: Me };
 class ApiError extends Error { constructor(message: string, public status: number) { super(message); } }
