@@ -174,7 +174,7 @@ export default function App({ me, onLogout }: { me: Me; onLogout: () => void }) 
         <View style={s.fill}>
           {screen(tab)}
       <View style={s.tabs}>{NAV.map(t => <Pressable key={t} accessibilityLabel={t} onPress={() => go(t)} style={s.tab}>
-        <View style={[s.pill, t === tab && s.pillOn]}><Icon name={t} color={t === tab ? '#2ee6c5' : '#c5d1d6'} size={t === 'Create' ? 32 : 26} /></View>
+        <View style={[s.pill, t === tab && s.pillOn]}><Icon name={t} color={t === tab ? '#2ee6c5' : '#c7c7c7'} size={t === 'Create' ? 32 : 26} /></View>
         <Text style={t === tab ? s.navOn : s.nav}>{t}</Text>
       </Pressable>)}</View>
         </View>
@@ -185,33 +185,33 @@ export default function App({ me, onLogout }: { me: Me; onLogout: () => void }) 
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#081217', paddingTop: 56, paddingBottom: 24 }, fill: { flex: 1 },
+  screen: { flex: 1, backgroundColor: '#000000', paddingTop: 56, paddingBottom: 24 }, fill: { flex: 1 },
   title: { flex: 1, color: '#fff', fontSize: 26, fontWeight: '900', letterSpacing: -1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingBottom: 10 },
   avatar: { backgroundColor: '#2ee6c5', alignItems: 'center', justifyContent: 'center' }, avatarText: { color: '#06231e', fontWeight: '900' },
-  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingBottom: 10 }, chip: { backgroundColor: '#15262d', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 8 },
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingBottom: 10 }, chip: { backgroundColor: '#1c1c1c', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 8 },
   chipOn: { backgroundColor: '#2ee6c5' }, chipTextOn: { color: '#06231e', fontSize: 16, fontWeight: '700' }, search: { marginHorizontal: 12, marginBottom: 10 },
-  post: { marginBottom: 14, backgroundColor: '#101d23' }, meta: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  post: { marginBottom: 14, backgroundColor: '#121212' }, meta: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   headline: { color: '#fff', fontSize: 16, fontWeight: '700' },
   shelf: { paddingVertical: 12 }, shelfHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingBottom: 10 },
   shelfTitle: { color: '#fff', fontSize: 22, fontWeight: '900' }, grid: { flexDirection: 'row', gap: 8, paddingHorizontal: 8 },
-  tile: { flex: 1, aspectRatio: 0.62, borderRadius: 18, backgroundColor: '#15262d', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 12 },
+  tile: { flex: 1, aspectRatio: 0.62, borderRadius: 18, backgroundColor: '#1c1c1c', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 12 },
   tileText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
   section: { color: '#fff', fontSize: 20, fontWeight: '800', padding: 16 }, chatRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 10 },
   back: { paddingHorizontal: 16, paddingVertical: 8 }, profile: { alignItems: 'center', gap: 8, padding: 20 },
-  pill: { height: 36, width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }, pillOn: { backgroundColor: '#15332f' },
-  nav: { color: '#8fa0a8', fontSize: 11 }, navOn: { color: '#2ee6c5', fontSize: 11, fontWeight: '700' },
-  card: { backgroundColor: '#101d23', margin: 8, padding: 12, borderRadius: 14, gap: 10 },
+  pill: { height: 36, width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }, pillOn: { backgroundColor: '#1a2724' },
+  nav: { color: '#a8a8a8', fontSize: 11 }, navOn: { color: '#2ee6c5', fontSize: 11, fontWeight: '700' },
+  card: { backgroundColor: '#121212', margin: 8, padding: 12, borderRadius: 14, gap: 10 },
   text: { color: '#fff', fontSize: 16 }, bold: { color: '#fff', fontWeight: '700' }, dim: { color: '#8a94ad', fontSize: 12 },
   note: { color: '#8a94ad', padding: 16, textAlign: 'center' }, link: { color: '#2ee6c5', fontWeight: '700', fontSize: 13 },
   media: { width: '100%', height: 260, borderRadius: 10 }, row: { flexDirection: 'row', gap: 8, padding: 8 },
-  input: { color: '#fff', backgroundColor: '#15262d', borderRadius: 10, padding: 12 },
-  button: { backgroundColor: '#2ee6c5', borderRadius: 10, padding: 12, alignItems: 'center' }, off: { backgroundColor: '#15262d' },
+  input: { color: '#fff', backgroundColor: '#1c1c1c', borderRadius: 10, padding: 12 },
+  button: { backgroundColor: '#2ee6c5', borderRadius: 10, padding: 12, alignItems: 'center' }, off: { backgroundColor: '#1c1c1c' },
   buttonText: { color: '#06231e', fontWeight: '700' }, bubble: { margin: 6, padding: 10, borderRadius: 12, maxWidth: '80%' },
-  mine: { alignSelf: 'flex-end', backgroundColor: '#14705f' }, theirs: { alignSelf: 'flex-start', backgroundColor: '#15262d' },
+  mine: { alignSelf: 'flex-end', backgroundColor: '#14705f' }, theirs: { alignSelf: 'flex-start', backgroundColor: '#1c1c1c' },
   floatWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingBottom: 28 },
   float: { flexDirection: 'row', width: '90%', maxWidth: 420, height: 66, borderRadius: 33, overflow: 'hidden', alignItems: 'center', paddingHorizontal: 6, backgroundColor: 'rgba(20,32,38,0.55)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
   floatTab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   floatPill: { height: 54, width: 66, borderRadius: 27, alignItems: 'center', justifyContent: 'center' }, floatPillOn: { backgroundColor: 'rgba(255,255,255,0.2)' },
-  tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: '#15262d' }, tab: { flex: 1, alignItems: 'center', paddingTop: 8, gap: 2 },
+  tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: '#1c1c1c' }, tab: { flex: 1, alignItems: 'center', paddingTop: 8, gap: 2 },
 });

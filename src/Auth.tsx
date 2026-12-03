@@ -99,7 +99,7 @@ export default function Root() {
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-        <View style={s.logo}><Avatar label="W" size={76} /></View>
+        {step === 'account' && <View style={s.logo}><Avatar label="W" size={76} /></View>}
         {step === 'account' && <>
           <Text style={s.title}>{signup ? 'Create your account' : 'Welcome back'}</Text>
           <TextInput style={s.input} value={name} onChangeText={setName} placeholder="Name (English letters, numbers, _ .)" placeholderTextColor="#789" autoCapitalize="none" autoCorrect={false} />
@@ -115,7 +115,8 @@ export default function Root() {
           <Button title={busy ? 'Uploading…' : 'Choose photo'} onPress={() => { if (!busy) pickAvatar(); }} />
         </>}
         {step === 'phone' && <>
-          <Image source={{ uri: session!.user.avatar! }} style={s.photo} />
+          <Pressable onPress={() => { if (!busy) pickAvatar(); }} style={s.photoWrap} accessibilityLabel="Change profile photo"><Image source={{ uri: session!.user.avatar! }} style={s.photo} /><View style={s.photoBadge}><Icon name="Edit" color={C.ink} size={16} /></View></Pressable>
+          <Text style={{ color: C.dim, textAlign: 'center', fontSize: 13 }}>{busy ? 'Uploading…' : 'Tap your photo to change it'}</Text>
           <Text style={s.title}>Verify your account</Text>
           {emailReady && <View style={s.phoneRow}>
             <View style={{ flex: 1 }}><Button title="Telegram" on={method === 'telegram'} onPress={() => { setMethod('telegram'); setError(''); }} /></View>
@@ -151,7 +152,7 @@ export default function Root() {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg }, center: { alignItems: 'center', justifyContent: 'center' },
-  body: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 14 }, logo: { alignItems: 'center' },
+  body: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 14 }, logo: { alignItems: 'center' }, photoWrap: { alignSelf: 'center' }, photoBadge: { position: 'absolute', right: 0, bottom: 0, width: 30, height: 30, borderRadius: 15, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' },
   title: { color: C.text, fontSize: 24, fontWeight: '800', textAlign: 'center' },
   input: { color: C.text, backgroundColor: C.surface, borderRadius: 12, padding: 14, fontSize: 16 },
   field: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: 12 },
