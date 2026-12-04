@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useVideoPlayer, VideoView } from 'expo-video';
 
-export const C = { bg: '#000000', card: '#121212', surface: '#1c1c1c', mint: '#2ee6c5', dim: '#a8a8a8', text: '#f5f5f5', ink: '#06231e', danger: '#ff6b6b' };
+export const C = { bg: '#000000', card: '#121212', surface: '#1c1c1c', mint: '#22c55e', dim: '#a8a8a8', text: '#f5f5f5', ink: '#052e16', danger: '#ff6b6b' };
 export const ICONS = {
   Home: 'M3 11 L12 4 L21 11 M6 10 V20 H18 V10 M10 20 V15 H14 V20',
   Shorts: 'M9 3 H15 Q19 3 19 7 V17 Q19 21 15 21 H9 Q5 21 5 17 V7 Q5 3 9 3 Z M10 8.5 L15 12 L10 15.5 Z',
